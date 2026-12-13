@@ -22,7 +22,7 @@ from .figures import load
 WORLDS = ["line", "ring", "tree", "grid"]
 CANON = {"line": 10, "ring": 10, "tree": 3, "grid": (4, 4)}
 WCOL = {"line": S.BLUE, "ring": S.AQUA, "tree": S.ORANGE, "grid": "#e6e1d6"}  # 4th slot: ivory (4 hues cannot pass all-pairs CVD); worlds are always direct-labelled
-FOOT = "IRI Cognitive Sciences · rnn-01 · one GRU per world, trained only to predict the next observation on revisits"
+FOOT = "rnn-01 · one GRU per world, trained only to predict the next observation on revisits"
 
 
 def labels(d, kind):

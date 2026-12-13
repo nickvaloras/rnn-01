@@ -1,6 +1,6 @@
 # rnn-01 · Structure learning in recurrent networks
 
-*Illyrian Research Institute · Cognitive Sciences*
+
 
 A GRU walks randomly over a graph and, at each step, sees **(action taken, current observation)** and must predict **the next observation**. Every episode the observation symbols are randomly re-assigned to nodes, so the only thing that persists across episodes is the **structure** of the world. Loss is applied only on *revisits* (first visits are unpredictable). If the network predicts revisits well, it must have built an internal map; we then look at the geometry of that map.
 
@@ -16,6 +16,16 @@ All worlds share one 5-symbol action vocabulary and a 16-symbol observation voca
 **Pressure** toward compact codes: hidden-state noise, an L2 activity penalty and weight decay (`none / low / med / high` presets in `rnn01/sweep.py`).
 
 **Headline metric:** *moved-revisit accuracy*: accuracy on steps where the agent **moved** to a node it had already seen. (Staying put or bumping a wall is trivially predictable by copying the last symbol; that's ~1/3 of revisits and is reported separately.) Chance is 1/16.
+
+## First results (cloud, 4 CPUs, one night)
+
+All numbers are *moved-revisit accuracy* (chance 6%) unless stated; seed 0, 64 units, "med" pressure, 10k steps.
+
+* **Line:** 89%. Hidden states form an ordered 1-D "necklace" (PC1 = 90% of node-mean variance; ordinal probe R² 0.81 vs 0.14 on the permuted-label control; untrained net 0.36). Generalizes to unseen lengths 6 and 15 (91%, 88%). Absolute position is anchored at wall contact and blurs with distance from the wall (probe 95% → ~25%) while revisit accuracy barely moves (88% → 85%): memory runs on *relative* position. → `figures/phase1_line/`
+* **Pressure** is *not* what makes the necklace: it appears with no pressure (91%); high pressure costs accuracy (78%) and folds the necklace.
+* **Four worlds:** ring 86%, tree 75%, grid 42% (still learning). Each network redraws its graph (RSA ρ: line 0.85, ring 0.80, grid 0.95), except the tree network, which folds the tree onto its **depth** axis (ρ vs depth difference 0.94; depth decodable at 99%, node at 29%). → `figures/structures/`
+* **Line ≈ ring, tree apart** (the starting hypothesis): the line net walks a ring zero-shot at 83% and the ring net walks a line at 80%; the tree net is at 4–5% on both. Fine-tuning from the line gives ring a huge head start, grid a running start, tree almost nothing.
+* **One network, four worlds** (128 units, 15k steps): line 95%, ring 93%, tree 77%, grid 54%. A linear probe identifies tree and grid within ~10 steps; line and ring remain confusable and share one region of state space. (Bigger net and budget than the specialists, so not a like-for-like comparison.) → `figures/mix/`
 
 ## Run it
 

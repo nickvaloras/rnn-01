@@ -18,7 +18,7 @@ from . import analysis as A
 from . import style as S
 from .model import WalkerGRU
 
-FOOT = "IRI Cognitive Sciences · rnn-01 Phase 1 · GRU on random walks over a line, observations reshuffled every episode"
+FOOT = "rnn-01 Phase 1 · GRU on random walks over a line, observations reshuffled every episode"
 
 
 def load(run_dir, which="model.pt"):
