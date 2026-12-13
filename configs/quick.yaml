@@ -1,0 +1,8 @@
+# 2-minute smoke test of the whole pipeline.
+out: runs/quick
+workers: 2
+base: {iters: 300, eval_every: 100, ckpt_every: 100, n_snapshots: 5}
+grid:
+  seed: [0]
+  world: [line]
+  pressure: [none, med]

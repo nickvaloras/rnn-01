@@ -1,0 +1,17 @@
+# Transfer: start from the line-trained network (same seed) and train on ring / tree / grid.
+# Compare with the from-scratch runs in runs/structures (identical budget and LR schedule).
+out: runs/transfer
+workers: 4
+base:
+  hidden: 64
+  iters: 10000
+  pressure: med
+  init_from: "runs/structures/seed{seed}_worldline_pressuremed/model.pt"
+  sizes_by_world:
+    ring: [8, 9, 10, 11, 12]
+    tree: [2, 3]
+    grid: [[3, 3], [3, 4], [4, 3], [4, 4]]
+grid:
+  tag: [from_line]
+  seed: [0, 1]
+  world: [ring, tree, grid]
