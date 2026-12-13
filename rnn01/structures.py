@@ -202,7 +202,7 @@ def fig_transfer(troot: Path, sroot: Path, out):
             if len(curves) > 1:
                 ax.fill_between(st, Y.min(0), Y.max(0), color=col, alpha=0.15, lw=0)
             S.glow_line(ax, st, m, col, lw=2, layers=5, spread=3)
-            ax.text(st[-1], m[-1] + 0.03, lab, color=S.TEXT, ha="right", fontsize=9)
+            ax.text(st[-1], m[-1] + (0.035 if tag == "line" else -0.06), lab, color=S.TEXT, ha="right", fontsize=9)
             k = np.argmax(m >= 0.6) if (m >= 0.6).any() else None
             summary[f"{w}_{tag}_steps_to_60"] = int(st[k]) if k is not None else None
             summary[f"{w}_{tag}_final"] = float(m[-1])
@@ -211,7 +211,8 @@ def fig_transfer(troot: Path, sroot: Path, out):
         ax.axhline(1 / 16, color=S.GRAY, ls=(0, (2, 3)), lw=1)
     axes[0].set_ylabel("moved-revisit accuracy")
     S.headline(fig, "Does knowing a line help you learn a ring, a tree, a grid?",
-               "Same architecture and budget; the only difference is the starting weights. Shaded band = range over seeds.")
+               "Same architecture, budget and schedule; the only difference is the starting weights. Shaded band = range over 2 seeds. "
+               "The line network already walks a ring at 82% before any ring training; it gives the grid a running start; for the tree it barely matters.")
     S.footer(fig, FOOT)
     fig.savefig(out / "s3_transfer.png"); plt.close(fig)
     return summary

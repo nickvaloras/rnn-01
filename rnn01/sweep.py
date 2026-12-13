@@ -60,30 +60,43 @@ def _worker(d, out):
             f.write(time.strftime("%H:%M:%S ") + msg + "\n")
     try:
         train(Config.from_dict(d), Path(out) / d["name"], log=log)
+        try:
+            summarize_run(Path(out) / d["name"])   # analysis runs in the worker too, so it is parallel
+        except Exception:
+            log(f"[{d['name']}] summary failed (training is fine)\n" + traceback.format_exc())
         return d["name"], "ok"
     except Exception:
         log(f"[{d['name']}] FAILED\n" + traceback.format_exc())
         return d["name"], "failed"
 
 
-def summarize(out: Path, runs):
+def summarize_run(rd: Path):
     from . import analysis as A
     from .figures import load, specs_of, untrained
+    sj = rd / "summary.json"
+    if (rd / "DONE").exists() and not sj.exists():
+        m, cfg = load(rd)
+        acc = A.accuracy_breakdown(A.collect(m, specs_of(cfg), 400, seed=9))
+        pr, gen = {}, {}
+        if cfg.get("world", "line") == "line":
+            dd = A.collect(m, [("line", 10)], 400, seed=3); du = A.collect(untrained(cfg), [("line", 10)], 400, seed=3)
+            pr = A.probe_suite(dd, du, n_shuffles=10); pr.pop("_clf"); pr.pop("_scaler")
+            gen = {f"gen_L{L}": A.accuracy_breakdown(A.collect(m, [("line", L)], 300, seed=11))["moved_revisit_acc"] for L in (6, 15)}
+        sj.write_text(json.dumps({k: float(v) for k, v in {**acc, **pr, **gen}.items()}, indent=2))
+    return sj
+
+
+def summarize(out: Path, runs):
     rows = []
     for d in runs:
         rd = out / d["name"]
         if not (rd / "DONE").exists():
             continue
-        sj = rd / "summary.json"
-        if not sj.exists():
-            m, cfg = load(rd)
-            acc = A.accuracy_breakdown(A.collect(m, specs_of(cfg), 400, seed=9))
-            pr, gen = {}, {}
-            if cfg.get("world", "line") == "line":
-                dd = A.collect(m, [("line", 10)], 400, seed=3); du = A.collect(untrained(cfg), [("line", 10)], 400, seed=3)
-                pr = A.probe_suite(dd, du, n_shuffles=10); pr.pop("_clf"); pr.pop("_scaler")
-                gen = {f"gen_L{L}": A.accuracy_breakdown(A.collect(m, [("line", L)], 300, seed=11))["moved_revisit_acc"] for L in (6, 15)}
-            sj.write_text(json.dumps({k: float(v) for k, v in {**acc, **pr, **gen}.items()}, indent=2))
+        try:
+            sj = summarize_run(rd)
+        except Exception:
+            print(f"summary failed for {d['name']}:\n{traceback.format_exc()}")
+            continue
         rows.append({**{k: d.get(k) for k in ("name", "world", "seed", "hidden", "pressure", "sigma", "l2_act", "weight_decay")},
                      **json.loads(sj.read_text())})
     if rows:
