@@ -1,0 +1,16 @@
+# Overnight sweep for the Dell XPS: 4 worlds x 3 sizes x 4 pressures x 3 seeds = 144 runs.
+# Resumable: just re-run the same command after a crash / reboot.
+out: runs/overnight
+# workers: leave unset to use half the logical CPUs (one thread per run)
+base:
+  iters: 10000
+  sizes_by_world:
+    line: [8, 9, 10, 11, 12]
+    ring: [8, 9, 10, 11, 12]
+    tree: [2, 3]
+    grid: [[3, 3], [3, 4], [4, 3], [4, 4]]
+grid:
+  seed: [0, 1, 2]
+  world: [line, ring, tree, grid]
+  hidden: [32, 64, 128]
+  pressure: [none, low, med, high]

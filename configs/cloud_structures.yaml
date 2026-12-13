@@ -1,0 +1,15 @@
+# Cloud batch: one network per structure (line, ring, tree, grid) x 2 seeds, "med" pressure.
+out: runs/structures
+workers: 4
+base:
+  hidden: 64
+  iters: 10000
+  sizes_by_world:
+    line: [8, 9, 10, 11, 12]
+    ring: [8, 9, 10, 11, 12]
+    tree: [2, 3]
+    grid: [[3, 3], [3, 4], [4, 3], [4, 4]]
+grid:
+  seed: [0, 1]
+  world: [line, ring, tree, grid]
+  pressure: [med]

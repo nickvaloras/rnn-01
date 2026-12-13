@@ -1,0 +1,13 @@
+# One network, four worlds: each episode is drawn from line / ring / tree / grid at random.
+# Can a single GRU tell which world it is in, from walking alone?
+out: runs/mix
+workers: 2
+base:
+  world: mix
+  hidden: 128
+  iters: 15000
+  pressure: med
+  sizes: [[line, 8], [line, 10], [line, 12], [ring, 8], [ring, 10], [ring, 12],
+          [tree, 2], [tree, 3], [grid, [3, 3]], [grid, [4, 3]], [grid, [4, 4]]]
+grid:
+  seed: [0, 1]

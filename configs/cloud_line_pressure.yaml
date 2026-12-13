@@ -1,0 +1,7 @@
+# Does regularisation pressure sharpen the line's necklace? (complements med pressure in runs/structures)
+out: runs/line_pressure
+workers: 2
+base: {world: line, hidden: 64, iters: 10000, sizes: [8, 9, 10, 11, 12]}
+grid:
+  seed: [0]
+  pressure: [none, high]
