@@ -80,6 +80,7 @@ def analyse(root: Path, seed=0, n_ep=400):
     rs = np.full_like(acc, np.nan)
     cka = np.zeros((len(WORLDS), len(WORLDS))); cka_n = 0
     cents = {}
+    tree_depth_rsa = np.nan
     for j, w in enumerate(WORLDS):
         Hs = {}
         for i, nw in enumerate(WORLDS):
@@ -91,6 +92,10 @@ def analyse(root: Path, seed=0, n_ep=400):
             rs[i, j] = rsa(C, w)
             if nw == w:
                 cents[w] = (C, d)
+                if w == "tree":
+                    dep = np.floor(np.log2(np.arange(len(C)) + 1))
+                    Dh = np.linalg.norm(C[:, None] - C[None], axis=-1); iu = np.triu_indices(len(C), 1)
+                    tree_depth_rsa = spearmanr(Dh[iu], np.abs(dep[:, None] - dep[None])[iu]).statistic
             sub = np.random.default_rng(0).choice(n_ep * 70, 6000, replace=False)
             Hs[nw] = d["H"][:, 30:].reshape(-1, d["H"].shape[-1])[sub]
         if len(Hs) == len(WORLDS):
@@ -98,11 +103,11 @@ def analyse(root: Path, seed=0, n_ep=400):
                 for b, wb in enumerate(WORLDS):
                     cka[a, b] += linear_cka(Hs[wa], Hs[wb])
             cka_n += 1
-    return dict(acc=acc, rsa=rs, cka=cka / max(cka_n, 1), cents=cents)
+    return dict(acc=acc, rsa=rs, cka=cka / max(cka_n, 1), cents=cents, tree_depth_rsa=float(tree_depth_rsa))
 
 
 def fig_four_worlds(res, out):
-    fig = plt.figure(figsize=(16, 8.6))
+    fig = plt.figure(figsize=(16, 9.0))
     for k, w in enumerate(WORLDS):
         T, xy = world(w, CANON[w])
         cv = node_colors(w)
@@ -114,24 +119,33 @@ def fig_four_worlds(res, out):
         C, d = res["cents"][w]
         mu, V, var = A.pca(C, 2)
         P = (C - mu) @ V.T
-        ax2 = fig.add_axes([0.03 + k * 0.245, 0.10, 0.2, 0.34]); ax2.axis("off")
+        ax2 = fig.add_axes([0.03 + k * 0.245, 0.13, 0.2, 0.32]); ax2.axis("off")
         X = d["H"][:, 30:].reshape(-1, d["H"].shape[-1]); lab = labels(d, w)[:, 30:].reshape(-1)
         sub = np.random.default_rng(0).choice(len(X), 3500, replace=False)
         Q = (X[sub] - mu) @ V.T
         ax2.scatter(Q[:, 0], Q[:, 1], c=S.POS_CMAP(cv[lab[sub]]), s=1.5, alpha=0.10, lw=0)
         draw_graph(ax2, w, P, cv)
-        ax2.set_aspect("equal", adjustable="datalim")
+        ctr, span = (P.max(0) + P.min(0)) / 2, (P.max(0) - P.min(0)).max() * 0.75 + 1e-6
+        ax2.set_xlim(ctr[0] - span, ctr[0] + span); ax2.set_ylim(ctr[1] - span, ctr[1] + span); ax2.set_aspect("equal")
         r = res["rsa"][k, k]
-        ax2.text(0.5, -0.04, f"PC1–2 ({var[0] + var[1]:.0%} of bead variance)   RSA ρ = {r:.2f}", transform=ax2.transAxes,
+        ax2.text(0.5, -0.06, f"PC1–2 ({var[0] + var[1]:.0%} of bead variance)   RSA ρ = {r:.2f}", transform=ax2.transAxes,
                  ha="center", color=S.TEXT2, fontsize=8.5)
-    fig.text(0.005, 0.65, "the world", rotation=90, color=S.TEXT2, fontsize=10, va="center")
-    fig.text(0.005, 0.27, "the network's\nhidden states", rotation=90, color=S.TEXT2, fontsize=10, va="center", ha="center")
+        if w == "tree" and "tree_depth_rsa" in res:
+            ax2.text(0.5, -0.13, f"ρ vs DEPTH difference = {res['tree_depth_rsa']:.2f}: the tree folds onto a ladder of depth",
+                     transform=ax2.transAxes, ha="center", color=S.GOLD, fontsize=8.5)
+    fig.text(0.012, 0.65, "the world", rotation=90, color=S.TEXT2, fontsize=10, va="center", ha="center")
+    fig.text(0.012, 0.27, "the network's hidden states", rotation=90, color=S.TEXT2, fontsize=10, va="center", ha="center")
     S.headline(fig, "Four worlds, four minds: each network redraws its own graph",
                "Top: the true graph (colour = distance from node 0; ring nodes are relative to the start, since a ring has no landmarks). "
                "Bottom: per-node mean hidden state of the network trained on that world, with the TRUE graph's edges drawn between them. "
-               "ρ = Spearman correlation between hidden-state distance and graph distance.")
+               "ρ = Spearman correlation between hidden-state distance and graph distance. Line, ring and grid are redrawn faithfully; "
+               "the tree network instead merges nodes at equal depth.")
     S.footer(fig, FOOT)
     fig.savefig(out / "s1_four_worlds.png"); plt.close(fig)
+
+
+def cell_ink(v, vmin, vmax):
+    return S.BG if (v - vmin) / (vmax - vmin + 1e-9) > 0.62 else S.TEXT
 
 
 def _heat(ax, M, rows, cols, fmt, title, vmin, vmax, cmap):
@@ -139,7 +153,8 @@ def _heat(ax, M, rows, cols, fmt, title, vmin, vmax, cmap):
     for i in range(M.shape[0]):
         for j in range(M.shape[1]):
             if not np.isnan(M[i, j]):
-                ax.text(j, i, fmt.format(M[i, j]), ha="center", va="center", color=S.TEXT, fontsize=10, fontweight="bold")
+                ax.text(j, i, fmt.format(M[i, j]), ha="center", va="center", color=cell_ink(M[i, j], vmin, vmax),
+                        fontsize=10, fontweight="bold")
     ax.set_xticks(range(len(cols))); ax.set_xticklabels(cols); ax.set_yticks(range(len(rows))); ax.set_yticklabels(rows)
     for t, w in zip(ax.get_yticklabels(), rows): t.set_color(WCOL.get(w.split()[0], S.TEXT))
     for t, w in zip(ax.get_xticklabels(), cols): t.set_color(WCOL.get(w.split()[0], S.TEXT))
@@ -210,7 +225,8 @@ def main():
     S.apply(); out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     res = analyse(Path(a.runs), a.seed)
     fig_four_worlds(res, out); fig_matrices(res, out)
-    summ = dict(acc=res["acc"].tolist(), rsa=res["rsa"].tolist(), cka=res["cka"].tolist(), order=WORLDS)
+    summ = dict(acc=res["acc"].tolist(), rsa=res["rsa"].tolist(), cka=res["cka"].tolist(), order=WORLDS,
+                tree_depth_rsa=res["tree_depth_rsa"])
     if Path(a.transfer).exists():
         summ["transfer"] = fig_transfer(Path(a.transfer), Path(a.runs), out)
     (out / "summary.json").write_text(json.dumps(summ, indent=2))

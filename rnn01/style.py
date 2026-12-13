@@ -32,7 +32,7 @@ def apply():
         "axes.spines.top": False, "axes.spines.right": False,
         "font.family": "DejaVu Sans", "font.size": 10, "axes.titlesize": 12, "axes.titleweight": "bold",
         "axes.titlecolor": TEXT, "axes.titlelocation": "left", "legend.frameon": False,
-        "legend.labelcolor": TEXT, "lines.linewidth": 2, "savefig.dpi": 200,
+        "legend.labelcolor": TEXT, "lines.linewidth": 2, "savefig.dpi": 200, "axes.axisbelow": True,
     })
 
 

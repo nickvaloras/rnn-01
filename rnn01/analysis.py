@@ -34,6 +34,9 @@ def collect(model: WalkerGRU, specs, n_episodes=512, n_steps=100, seed=123):
     # position relative to the start node (the only well-defined frame on a ring)
     d["rel"] = (d["tpos"] - d["pos"][:, :1]) % d["L"][:, None]
     d["first_bump"] = np.where(bump.any(1), bump.argmax(1), n_steps)
+    last = np.where(bump, np.arange(n_steps)[None, :], -1)
+    last = np.maximum.accumulate(last, axis=1)
+    d["since_bump"] = np.where(last >= 0, np.arange(n_steps)[None, :] - last, -1)
     return d
 
 
@@ -74,6 +77,7 @@ def probe_suite(d_trained, d_untrained, t_min=30, n_shuffles=20, seed=0):
         Xtr, Xte = sc.transform(Xtr), sc.transform(Xte)
         clf = LogisticRegression(max_iter=2000).fit(Xtr, ytr)
         out[f"{tag}_cls_acc"] = clf.score(Xte, yte)
+        out[f"{tag}_cls_within1"] = float((np.abs(clf.predict(Xte) - yte) <= 1).mean())
         r2 = Ridge(alpha=1.0).fit(Xtr, ytr).score(Xte, yte)
         L = int(ytr.max()) + 1
         ctrl = []
@@ -86,7 +90,9 @@ def probe_suite(d_trained, d_untrained, t_min=30, n_shuffles=20, seed=0):
         out[f"{tag}_selectivity"] = r2 - float(np.mean(ctrl))
         if tag == "trained":
             out["_clf"], out["_scaler"] = clf, sc
-    out["chance_cls"] = 1 / (int(d_trained["tpos"].max()) + 1)
+    L = int(d_trained["tpos"].max()) + 1
+    out["chance_cls"] = 1 / L
+    out["chance_within1"] = (3 * L - 2) / L**2
     return out
 
 
@@ -101,7 +107,10 @@ def decoding_over_time(d, clf, sc):
     rel = np.arange(T)[None, :] - fb[:, None]
     window = np.arange(-25, 41)
     aligned = np.array([ok[rel == k].mean() if (rel == k).sum() > 20 else np.nan for k in window])
-    return by_t, window, aligned
+    sb = d["since_bump"][te]
+    since = np.arange(0, 41)
+    by_since = np.array([ok[sb == k].mean() if (sb == k).sum() > 20 else np.nan for k in since])
+    return by_t, window, aligned, since, by_since
 
 
 def centroids(d, t_min=30):

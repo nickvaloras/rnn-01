@@ -48,7 +48,7 @@ def fig_learning(run_dir, out, cfg):
         rows.append(A.accuracy_breakdown(d)); steps.append(int(f.stem.split("_")[1]))
     steps = np.maximum(np.array(steps), 1)
     fig, ax = plt.subplots(figsize=(10, 5.6))
-    fig.subplots_adjust(left=0.08, right=0.84, top=0.80, bottom=0.13)
+    fig.subplots_adjust(left=0.08, right=0.80, top=0.80, bottom=0.13)
     series = [("moved_revisit_acc", S.BLUE, "moved, then\nreturned (needs a map)"),
               ("stay_acc", S.AQUA, "stayed / hit wall\n(copy last symbol)"),
               ("first_visit_acc", S.GRAY, "first visits\n(not trained on)")]
@@ -88,6 +88,9 @@ def fig_necklace(d, out, L, tag="10"):
                 ha="center", fontweight="bold")
     ax.set_xlabel(f"PC1 {var[0]:.0%}", color=S.TEXT2, fontsize=8); ax.set_ylabel(f"PC2 {var[1]:.0%}", color=S.TEXT2, fontsize=8)
     ax.set_zlabel(f"PC3 {var[2]:.0%}", color=S.TEXT2, fontsize=8)
+    lo, hi = np.percentile(P[sub], 1, 0), np.percentile(P[sub], 99, 0)
+    ax.set_xlim(lo[0], hi[0]); ax.set_ylim(lo[1], hi[1]); ax.set_zlim(lo[2], hi[2])
+    ax.set_box_aspect(None, zoom=1.15)
     ax.view_init(elev=22, azim=-58)
     # side panel: the world itself
     ax2 = fig.add_axes([0.78, 0.30, 0.19, 0.42]); ax2.axis("off")
@@ -113,11 +116,11 @@ def fig_trajectory(d, out, L):
     H = (d["H"][ep] - mu) @ V.T
     T = len(H)
     fig = plt.figure(figsize=(12, 8.5))
-    ax = fig.add_axes([0.06, 0.34, 0.62, 0.52]); ax.grid(False)
+    ax = fig.add_axes([0.06, 0.40, 0.62, 0.46]); ax.grid(False)
     Pc = (C - mu) @ V.T
     for p in range(L):
-        ax.scatter(*Pc[p], s=900, color=S.POS_CMAP(p / (L - 1)), alpha=0.08, lw=0)
-        ax.text(*Pc[p], str(p), color=S.TEXT2, fontsize=8, ha="center", va="center")
+        ax.scatter(*Pc[p], s=900, color=S.POS_CMAP(p / (L - 1)), alpha=0.16, lw=0)
+        ax.text(*Pc[p], str(p), color=S.TEXT, fontsize=9, ha="center", va="center", fontweight="bold")
     seg = np.stack([H[:-1], H[1:]], 1)
     t = np.linspace(0, 1, T - 1)
     for w, a in [(9, 0.03), (6, 0.05), (3.5, 0.1)]:
@@ -132,7 +135,7 @@ def fig_trajectory(d, out, L):
     for s_ in ax.spines.values(): s_.set_visible(False)
     ax.set_title("hidden state, projected onto the necklace plane (PC1–PC2)", fontsize=9, color=S.TEXT2, fontweight="normal")
     # right: walk in world
-    ax3 = fig.add_axes([0.73, 0.34, 0.24, 0.52])
+    ax3 = fig.add_axes([0.75, 0.40, 0.22, 0.46])
     tt = np.arange(T + 1)
     pts = np.stack([d["pos"][ep], tt], 1)
     ax3.add_collection(LineCollection(np.stack([pts[:-1], pts[1:]], 1), colors=S.TIME_CMAP(np.linspace(0, 1, T)), lw=1.6))
@@ -148,28 +151,32 @@ def fig_trajectory(d, out, L):
     if fb < T:
         ax4.axvline(fb, color=S.GOLD, lw=1, ls=(0, (2, 2))); ax4.text(fb + 1, L - 1, "wall found", color=S.GOLD, fontsize=8, va="top")
     ax4.set_xlim(-1, T); ax4.set_ylim(-0.8, L - 0.2); ax4.set_ylabel("node"); ax4.set_xlabel("time step")
-    ax4.legend(loc="upper right", ncol=2, fontsize=8, bbox_to_anchor=(1, 1.35))
+    ax4.legend(loc="lower right", ncol=2, fontsize=8, bbox_to_anchor=(1, 1.0))
     S.headline(fig, "One walk, traced in thought",
-               "Colour is time (ember → white). Before touching a wall the network can only know where it is relative to its start; "
-               "after, the trajectory locks onto the beads.")
+               "Colour is time (ember → white). Before touching a wall the network can only know where it is relative to its start; after, "
+               "the state swings along the necklace. Bottom: a linear probe's reading of the node. Note the slide after step 85, far from any "
+               "wall: the decoded position drifts, yet revisit predictions stay good, because remembering needs relative, not absolute, position.")
     S.footer(fig, FOOT)
     fig.savefig(out / "03_trajectory.png"); plt.close(fig)
 
 
 # ----------------------------------------------------------------------------- 4. probes vs controls
 def fig_probes(pr, out, L):
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5.6))
-    fig.subplots_adjust(left=0.07, right=0.97, top=0.76, bottom=0.14, wspace=0.35)
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5.6))
+    fig.subplots_adjust(left=0.13, right=0.97, top=0.74, bottom=0.14, wspace=0.42)
     ax = axes[0]
-    vals = [("trained GRU", pr["trained_cls_acc"], S.BLUE), ("untrained GRU\n(same architecture)", pr["untrained_cls_acc"], S.GRAY),
-            ("chance", pr["chance_cls"], "#3a3f4c")]
-    for i, (lab, v, c) in enumerate(vals):
+    vals = [("trained GRU", pr["trained_cls_acc"], S.BLUE, pr["trained_cls_within1"]),
+            ("untrained GRU\n(same architecture)", pr["untrained_cls_acc"], S.GRAY, pr["untrained_cls_within1"]),
+            ("chance", pr["chance_cls"], "#3a3f4c", pr["chance_within1"])]
+    for i, (lab, v, c, w1) in enumerate(vals):
+        ax.barh(i, w1, color=S.blend(c, a=0.35), height=0.5)
+        ax.text(w1 + 0.015, i + 0.18, f"within ±1 node: {w1:.0%}", va="center", color=S.TEXT2, fontsize=8.5)
         ax.barh(i, v, color=c, height=0.5)
         if c == S.BLUE:
             for k in range(1, 6): ax.barh(i, v, color=c, height=0.5 + 0.06 * k, alpha=0.05)
-        ax.text(v + 0.015, i, f"{v:.0%}", va="center", color=S.TEXT, fontweight="bold")
-    ax.set_yticks(range(3)); ax.set_yticklabels([v[0] for v in vals]); ax.invert_yaxis(); ax.set_xlim(0, 1.1)
-    ax.grid(axis="y", visible=False); ax.set_xlabel("held-out probe accuracy (which node?)")
+        ax.text(v + 0.015, i - 0.08, f"{v:.0%}", va="center", color=S.TEXT, fontweight="bold")
+    ax.set_yticks(range(3)); ax.set_yticklabels([v[0] for v in vals]); ax.invert_yaxis(); ax.set_xlim(0, 1.35)
+    ax.grid(axis="y", visible=False); ax.set_xlabel("held-out probe accuracy: exact node (solid), within one node (pale)")
     ax.set_title("Which node am I at?  (linear classifier)")
     ax = axes[1]
     groups = [("trained GRU", "trained"), ("untrained GRU", "untrained")]
@@ -184,7 +191,7 @@ def fig_probes(pr, out, L):
     ax.set_yticks(range(2)); ax.set_yticklabels([g[0] for g in groups]); ax.set_ylim(1.6, -0.6)
     ax.set_xlim(min(-0.05, ax.get_xlim()[0]), 1.25); ax.grid(axis="y", visible=False)
     ax.set_xlabel("held-out R² of a single linear readout")
-    ax.set_title("Is the code ordered like the line?  (linear regression)")
+    ax.set_title("Is the code ordered like the line?  (1-D regression)")
     S.headline(fig, "Position is linearly readable, and ordered, only after learning",
                f"Probes trained on half the episodes (length {L}, steps ≥30), tested on the other half. Control task "
                "(Hewitt & Liang 2019): same probe, node labels randomly permuted, so only true order rewards a 1-D readout.")
@@ -194,9 +201,9 @@ def fig_probes(pr, out, L):
 
 # ----------------------------------------------------------------------------- 5. wall discovery
 def fig_wall(d, out, L, chance):
-    by_t, win, al = A.decoding_over_time(d, d["_clf"], d["_sc"])
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5), gridspec_kw=dict(width_ratios=[1.3, 1]))
-    fig.subplots_adjust(left=0.07, right=0.97, top=0.76, bottom=0.14, wspace=0.25)
+    by_t, win, al, since, by_since = A.decoding_over_time(d, d["_clf"], d["_sc"])
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5.4), gridspec_kw=dict(width_ratios=[1.3, 1]))
+    fig.subplots_adjust(left=0.07, right=0.97, top=0.70, bottom=0.13, wspace=0.25)
     ax = axes[0]
     ax.fill_between(win[win < 0], 0, 1, color="#141822", lw=0)
     S.glow_line(ax, win, al, S.BLUE, lw=2.2)
@@ -206,11 +213,19 @@ def fig_wall(d, out, L, chance):
     ax.set_ylim(0, 1); ax.set_xlabel("steps relative to first wall contact"); ax.set_ylabel("probe accuracy (absolute node)")
     ax.set_title("The moment the world gets an anchor")
     ax = axes[1]
-    S.glow_line(ax, np.arange(len(by_t)), by_t, S.AQUA, lw=1.8, layers=5, spread=3)
+    S.glow_line(ax, since, by_since, S.AQUA, lw=2, layers=5, spread=3)
+    mk = d["revisit"] & d["moved"]
+    rev = np.array([d["correct"][mk & (d["since_bump"] == k)].mean() if (mk & (d["since_bump"] == k)).sum() > 20 else np.nan for k in since])
+    S.glow_line(ax, since, rev, S.BLUE, lw=2, layers=5, spread=3)
+    ax.text(since[-1], np.nanmean(rev[-5:]) + 0.05, "network's own revisit accuracy", color=S.BLUE, ha="right", fontsize=9)
+    ax.text(since[-1], np.nanmean(by_since[-5:]) + 0.06, "probe: absolute node", color=S.AQUA, ha="right", fontsize=9)
     ax.axhline(chance, color=S.GRAY, ls=(0, (2, 3)), lw=1)
-    ax.set_ylim(0, 1); ax.set_xlabel("time step in episode"); ax.set_title("Same probe, by time in episode")
-    S.headline(fig, "Absolute position snaps into place when a wall is touched",
-               "The only clue to where you are on a line is its ends. The linear position code becomes accurate right after the first bump.")
+    ax.set_ylim(0, 1); ax.set_xlabel("steps since the MOST RECENT wall contact"); ax.set_title("…and fades as the walker drifts from it")
+    S.headline(fig, "Absolute position snaps into place when a wall is touched, then blurs",
+               "The only clue to where you are on a line is its ends. Linear decoding of the node jumps right after a wall bump and decays with "
+               "every step away from the wall: an anchor-plus-path-integration code whose certainty leaks. Caveat: being near a wall also makes a node easier "
+               "to decode (end beads are the most distinct), so part of the decay is distance-from-wall itself. Yet the network's revisit predictions barely "
+               "suffer: memory runs on relative position.")
     S.footer(fig, FOOT)
     fig.savefig(out / "05_wall_discovery.png"); plt.close(fig)
 
@@ -218,14 +233,14 @@ def fig_wall(d, out, L, chance):
 # ----------------------------------------------------------------------------- 6. generalization
 def fig_generalization(model, cfg, out):
     lengths = [6, 8, 10, 12, 15]
-    train = set(specs_of(cfg))
+    train = set(cfg["sizes"])
     accs, ds = [], []
     for L in lengths:
         d = A.collect(model, [("line", L)], n_episodes=400, seed=11)
         accs.append(A.accuracy_breakdown(d)["moved_revisit_acc"]); ds.append(d)
-    fig = plt.figure(figsize=(14, 7.6))
+    fig = plt.figure(figsize=(14, 6.2))
     for i, (L, d) in enumerate(zip(lengths, ds)):
-        ax = fig.add_axes([0.03 + i * 0.193, 0.36, 0.18, 0.40]); ax.axis("off")
+        ax = fig.add_axes([0.03 + i * 0.193, 0.42, 0.18, 0.34]); ax.axis("off")
         C, X, y = A.centroids(d); mu, V, _ = A.pca(C, 2)
         P, Pc = (X - mu) @ V.T, (C - mu) @ V.T
         sub = np.random.default_rng(1).choice(len(P), min(4000, len(P)), replace=False)
@@ -236,7 +251,7 @@ def fig_generalization(model, cfg, out):
         held = L not in train
         ax.set_title(f"length {L}" + ("   held out" if held else ""), color=S.GOLD if held else S.TEXT, fontsize=11)
         ax.set_aspect("equal", adjustable="datalim")
-    ax = fig.add_axes([0.07, 0.08, 0.88, 0.2])
+    ax = fig.add_axes([0.07, 0.10, 0.88, 0.22])
     for i, (L, a) in enumerate(zip(lengths, accs)):
         held = L not in train
         ax.bar(i, a, color=S.GOLD if held else S.BLUE, width=0.55)
@@ -270,7 +285,7 @@ def anim_forming(run_dir, cfg, out, L=10, fps=12):
         acc = A.accuracy_breakdown(d)["moved_revisit_acc"]
         sub = np.random.default_rng(0).choice(len(X), 2500, replace=False)
         clouds.append((int(f.stem.split("_")[1]), T((C - mu_s) @ V_s.T), T((X[sub] - mu_s) @ V_s.T), y[sub], acc))
-    lim = np.abs(target).max() * 1.35
+    lim = np.abs(target).max() * 0.95
     # interpolate between snapshots for smoothness, slow rotation
     frames = []
     n_inter = 4
@@ -290,7 +305,7 @@ def anim_forming(run_dir, cfg, out, L=10, fps=12):
         S.glow_line(ax, C[:, 0], C[:, 1], "#cfe4ff", z=C[:, 2], lw=1.2, layers=5, spread=3, alpha=0.06)
         for p in range(L):
             S.glow_scatter(ax, C[p:p + 1, 0], C[p:p + 1, 1], S.POS_CMAP(p / (L - 1)), s=70, layers=4, z=C[p:p + 1, 2], depthshade=False)
-        ax.set_xlim(-lim, lim); ax.set_ylim(-lim, lim); ax.set_zlim(-lim, lim)
+        ax.set_xlim(-lim, lim); ax.set_ylim(-lim, lim); ax.set_zlim(-lim, lim); ax.set_box_aspect(None, zoom=1.25)
         ax.view_init(elev=20, azim=-60 + fi * 0.8)
         fig.text(0.05, 0.95, "The necklace forms", fontsize=18, fontweight="bold", color=S.TEXT, va="top")
         fig.text(0.05, 0.905, f"training step {step:>6,d}     moved-revisit accuracy {acc:5.1%}", fontsize=11, color=S.TEXT2, va="top", family="DejaVu Sans Mono")
@@ -302,8 +317,8 @@ def anim_forming(run_dir, cfg, out, L=10, fps=12):
     if shutil.which("ffmpeg"):
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-i", str(tmp / "f%04d.png"),
                         "-pix_fmt", "yuv420p", "-vf", "scale=800:800", str(out / "07_necklace_forming.mp4")], check=False)
-    imgs = [Image.open(f).convert("RGB").resize((560, 560), Image.LANCZOS) for f in frames]
-    imgs = [im.quantize(colors=200, method=Image.Quantize.MEDIANCUT) for im in imgs]
+    imgs = [Image.open(f).convert("RGB").resize((480, 480), Image.LANCZOS) for f in frames]
+    imgs = [im.quantize(colors=96, method=Image.Quantize.MEDIANCUT) for im in imgs]
     imgs[0].save(out / "07_necklace_forming.gif", save_all=True, append_images=imgs[1:], duration=int(1000 / fps), loop=0, optimize=True)
     for f in frames: f.unlink()
     tmp.rmdir()
