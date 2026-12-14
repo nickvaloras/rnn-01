@@ -27,6 +27,20 @@ All numbers are *moved-revisit accuracy* (chance 6%) unless stated; seed 0, 64 u
 * **Line ≈ ring, tree apart** (the starting hypothesis): the line net walks a ring zero-shot at 83% and the ring net walks a line at 80%; the tree net is at 4–5% on both. Fine-tuning from the line gives ring a huge head start, grid a running start, tree almost nothing.
 * **One network, four worlds** (128 units, 15k steps): line 95%, ring 93%, tree 77%, grid 54%. A linear probe identifies tree and grid within ~10 steps; line and ring remain confusable and share one region of state space. (Bigger net and budget than the specialists, so not a like-for-like comparison.) → `figures/mix/`
 
+## Four-environment paradigm (line → line → line → line-that-is-a-ring)
+
+`rnn01/paradigm/` models a human relational-learning design: Env 1 (9 items, every pair taught), Env 2 and Env 3 (sparse lines: only adjacent pairs taught, the rest inferred), Env 4 (9 items taught as a line; Phase 2 reveals the two ends are neighbours). Tests are one-pass Hamiltonian routes over untaught pairs, curated by exhaustive search to spread inferential distance (and, for Env 4, to include pairs whose distance changes on the ring). → `figures/paradigm/`
+
+* **Explicit two-system model** (`arbitration.py`): memory (chain stored pairs; RT rises with distance) vs map (pay a build cost that shrinks with a carried-over line schema; RT falls with distance). Cost arbitration predicts a memory→map switch near n≈7 for a naive participant; a large Env 3, not a small Env 2, builds the schema; a 5-item test spans distances 2–4 only and classifies strategy at ~80% vs ≥90% for n≥7. At the ring reveal, wrapped pairs get *faster* for chainers and *slower* for map users who rebuild a ring. (p1–p4)
+* **Simulated participants** (`participants.py`, `experiments.py`): one small recurrent network per person (fresh item embeddings per environment, shared slow core), learning trial by trial from feedback on direction judgements; 192 networks per design. All show a symbolic distance effect (map-like). A small Env 2 is neutral; a large intervening line *lowers* Env 4 near-pair accuracy and makes the Phase-2 revision destructive (unwrapped pairs kept: 94% after Env 1→4, 71% after Env 3 = 12, 55% at n = 15). Revision is partial (~35% of wrapped pairs after 30 blocks), spreads outward from the new link, and lives in the read-out: item codes stay a line. Fast item binding trades inference for memorisation. (r1–r4)
+* An in-context meta-learning variant (`task.py`, `net.py`, `train.py`, `rnn_eval.py`) is included but did not leave chance in 2.5k steps; not used for results.
+
+```bash
+python -m rnn01.paradigm.arb_figures --out figures/paradigm
+python -m rnn01.paradigm.experiments --out runs/participants      # ~2 min on 4 cores
+python -m rnn01.paradigm.net_figures --res runs/participants/results.pkl --out figures/paradigm
+```
+
 ## Run it
 
 ```bash
